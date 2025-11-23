@@ -16,6 +16,7 @@ export const comments = pgTable("comments", {
   threadId: varchar("thread_id").notNull(),
   content: text("content").notNull(),
   authorEmail: text("author_email").notNull(),
+  audioUrl: text("audio_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -31,6 +32,7 @@ export const insertThreadSchema = createInsertSchema(threads).omit({
 export const insertCommentSchema = createInsertSchema(comments).omit({
   id: true,
   createdAt: true,
+  audioUrl: true,
 }).extend({
   threadId: z.string(),
   content: z.string().min(1, "Comment cannot be empty"),

@@ -11,6 +11,9 @@ export interface IStorage {
   createComment(comment: InsertComment): Promise<Comment>;
   
   getThreadCommentCount(threadId: string): Promise<number>;
+  
+  exportData(): Promise<any>;
+  importData(data: any): Promise<void>;
 }
 
 interface StoredThread {
