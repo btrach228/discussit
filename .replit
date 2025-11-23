@@ -41,3 +41,8 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+MONGODB_URI = "mongodb+srv://trachbogdan228_db_user:hNC9UTzQ5DMoAhFb@cluster0.wzkvycs.mongodb.net/?appName=Cluster0"

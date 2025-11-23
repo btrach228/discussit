@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import type { Thread, Comment, InsertThread, InsertComment } from "@shared/schema";
+import { MongoClient, Db, Collection } from "mongodb";
 
 export interface IStorage {
   getAllThreads(): Promise<Thread[]>;
@@ -13,7 +14,7 @@ export interface IStorage {
 }
 
 interface StoredThread {
-  id: string;
+  _id: string;
   title: string;
   content: string;
   authorEmail: string;
@@ -21,46 +22,73 @@ interface StoredThread {
 }
 
 interface StoredComment {
-  id: string;
+  _id: string;
   threadId: string;
   content: string;
   authorEmail: string;
   createdAt: Date;
 }
 
-export class MemStorage implements IStorage {
-  private threads: Map<string, StoredThread>;
-  private comments: Map<string, StoredComment>;
+class MongoStorageImpl implements IStorage {
+  private db: Db | null = null;
+  private threadsCollection: Collection<StoredThread> | null = null;
+  private commentsCollection: Collection<StoredComment> | null = null;
+  private client: MongoClient | null = null;
+  private initialized = false;
 
-  constructor() {
-    this.threads = new Map();
-    this.comments = new Map();
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+    
+    const mongoUri = process.env.MONGODB_URI;
+    if (!mongoUri) {
+      throw new Error("MONGODB_URI environment variable is not set");
+    }
+
+    this.client = new MongoClient(mongoUri);
+    await this.client.connect();
+    this.db = this.client.db("forum");
+    this.threadsCollection = this.db.collection<StoredThread>("threads");
+    this.commentsCollection = this.db.collection<StoredComment>("comments");
+
+    // Create indexes for better query performance
+    await this.threadsCollection.createIndex({ createdAt: -1 });
+    await this.commentsCollection.createIndex({ threadId: 1, createdAt: 1 });
+    
+    this.initialized = true;
   }
 
   async getAllThreads(): Promise<Thread[]> {
-    const threads = Array.from(this.threads.values());
+    await this.initialize();
+    if (!this.threadsCollection) throw new Error("Storage not initialized");
+    
+    const threads = await this.threadsCollection
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+
     const threadsWithCounts = await Promise.all(
       threads.map(async (thread) => ({
-        id: thread.id,
+        id: thread._id,
         title: thread.title,
         content: thread.content,
         authorEmail: thread.authorEmail,
         createdAt: thread.createdAt,
-        commentCount: await this.getThreadCommentCount(thread.id),
+        commentCount: await this.getThreadCommentCount(thread._id),
       }))
     );
-    return threadsWithCounts.sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    return threadsWithCounts;
   }
 
   async getThread(id: string): Promise<Thread | undefined> {
-    const thread = this.threads.get(id);
-    if (!thread) return undefined;
+    await this.initialize();
+    if (!this.threadsCollection) throw new Error("Storage not initialized");
     
+    const thread = await this.threadsCollection.findOne({ _id: id });
+    if (!thread) return undefined;
+
     const commentCount = await this.getThreadCommentCount(id);
     return {
-      id: thread.id,
+      id: thread._id,
       title: thread.title,
       content: thread.content,
       authorEmail: thread.authorEmail,
@@ -70,46 +98,61 @@ export class MemStorage implements IStorage {
   }
 
   async createThread(insertThread: InsertThread): Promise<Thread> {
+    await this.initialize();
+    if (!this.threadsCollection) throw new Error("Storage not initialized");
+    
     const id = randomUUID();
     const thread: StoredThread = {
-      id,
+      _id: id,
       title: insertThread.title,
       content: insertThread.content,
       authorEmail: insertThread.authorEmail,
       createdAt: new Date(),
     };
-    this.threads.set(id, thread);
+    await this.threadsCollection.insertOne(thread);
     return {
-      ...thread,
+      id: thread._id,
+      title: thread.title,
+      content: thread.content,
+      authorEmail: thread.authorEmail,
+      createdAt: thread.createdAt,
       commentCount: 0,
     };
   }
 
   async getCommentsByThread(threadId: string): Promise<Comment[]> {
-    return Array.from(this.comments.values())
-      .filter((comment) => comment.threadId === threadId)
-      .map(comment => ({
-        id: comment.id,
-        threadId: comment.threadId,
-        content: comment.content,
-        authorEmail: comment.authorEmail,
-        createdAt: comment.createdAt,
-      }))
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    await this.initialize();
+    if (!this.commentsCollection) throw new Error("Storage not initialized");
+    
+    const comments = await this.commentsCollection
+      .find({ threadId })
+      .sort({ createdAt: 1 })
+      .toArray();
+
+    return comments.map(comment => ({
+      id: comment._id,
+      threadId: comment.threadId,
+      content: comment.content,
+      authorEmail: comment.authorEmail,
+      createdAt: comment.createdAt,
+    }));
   }
 
   async createComment(insertComment: InsertComment): Promise<Comment> {
+    await this.initialize();
+    if (!this.commentsCollection) throw new Error("Storage not initialized");
+    
     const id = randomUUID();
     const comment: StoredComment = {
-      id,
+      _id: id,
       threadId: insertComment.threadId,
       content: insertComment.content,
       authorEmail: insertComment.authorEmail,
       createdAt: new Date(),
     };
-    this.comments.set(id, comment);
+    await this.commentsCollection.insertOne(comment);
     return {
-      id: comment.id,
+      id: comment._id,
       threadId: comment.threadId,
       content: comment.content,
       authorEmail: comment.authorEmail,
@@ -118,38 +161,17 @@ export class MemStorage implements IStorage {
   }
 
   async getThreadCommentCount(threadId: string): Promise<number> {
-    return Array.from(this.comments.values()).filter(
-      (comment) => comment.threadId === threadId
-    ).length;
+    await this.initialize();
+    if (!this.commentsCollection) throw new Error("Storage not initialized");
+    return this.commentsCollection.countDocuments({ threadId });
   }
 
-  exportData() {
-    return {
-      threads: Array.from(this.threads.entries()).map(([id, thread]) => [
-        id,
-        { ...thread, createdAt: thread.createdAt.toISOString() }
-      ]),
-      comments: Array.from(this.comments.entries()).map(([id, comment]) => [
-        id,
-        { ...comment, createdAt: comment.createdAt.toISOString() }
-      ]),
-    };
-  }
-
-  importData(data: { threads: [string, any][]; comments: [string, any][] }) {
-    this.threads = new Map(
-      data.threads.map(([id, thread]) => [
-        id,
-        { ...thread, createdAt: new Date(thread.createdAt) }
-      ])
-    );
-    this.comments = new Map(
-      data.comments.map(([id, comment]) => [
-        id,
-        { ...comment, createdAt: new Date(comment.createdAt) }
-      ])
-    );
+  async close(): Promise<void> {
+    if (this.client) {
+      await this.client.close();
+      this.initialized = false;
+    }
   }
 }
 
-export const storage = new MemStorage();
+export const storage: IStorage = new MongoStorageImpl();
