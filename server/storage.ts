@@ -236,3 +236,8 @@ class MongoStorageImpl implements IStorage {
 }
 
 export const storage: IStorage = new MongoStorageImpl();
+
+export function getMongoClient() {
+  const impl = storage as unknown as MongoStorageImpl;
+  return impl['client'];
+}

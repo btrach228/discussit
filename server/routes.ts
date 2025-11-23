@@ -1,8 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, getMongoClient } from "./storage";
 import { insertThreadSchema, insertCommentSchema } from "@shared/schema";
-import { initializeWebSocket } from "./websocket";
+import { initializeWebSocket, wsServer } from "./websocket";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/threads", async (_req, res) => {
@@ -30,8 +30,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertThreadSchema.parse(req.body);
       const thread = await storage.createThread(validatedData);
-      const ws = initializeWebSocket(httpServer);
-      if (ws) ws.threadCreated(thread);
       res.status(201).json(thread);
     } catch (error) {
       if (error instanceof Error && 'errors' in error) {
@@ -54,8 +52,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertCommentSchema.parse(req.body);
       const comment = await storage.createComment(validatedData);
-      const ws = initializeWebSocket(httpServer);
-      if (ws) ws.commentCreated(comment);
       res.status(201).json(comment);
     } catch (error) {
       if (error instanceof Error && 'errors' in error) {
@@ -84,5 +80,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+  
+  // Initialize WebSocket and change streams
+  const ws = initializeWebSocket(httpServer);
+  
+  // Wait for storage to initialize before setting up change streams
+  setTimeout(async () => {
+    try {
+      await storage.getAllThreads();
+      const mongoClient = getMongoClient();
+      if (mongoClient && ws) {
+        ws.initializeChangeStreams(mongoClient);
+        console.log('Database change streams initialized');
+      }
+    } catch (error) {
+      console.error('Failed to initialize change streams:', error);
+    }
+  }, 1000);
+  
   return httpServer;
 }

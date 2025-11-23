@@ -11,6 +11,7 @@ import NotFound from "@/pages/not-found";
 import { isAuthenticated } from "@/lib/auth";
 import { useEffect, useState } from "react";
 import { initializeStorageSync } from "@/lib/storage-sync";
+import { forumWS } from "@/lib/websocket";
 
 function ProtectedRoute({ component: Component }: { component: () => JSX.Element | null }) {
   const [shouldRender, setShouldRender] = useState(false);
@@ -53,6 +54,7 @@ function Router() {
 function App() {
   useEffect(() => {
     initializeStorageSync();
+    forumWS.connect();
   }, []);
 
   return (

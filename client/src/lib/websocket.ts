@@ -7,7 +7,7 @@ class ForumWebSocket {
 
   constructor() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    this.url = `${protocol}//${window.location.host}/ws`;
+    this.url = `${protocol}//${window.location.host}/api/ws`;
   }
 
   connect() {
