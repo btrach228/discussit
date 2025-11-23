@@ -61,65 +61,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/convert-youtube-to-audio", async (req, res) => {
-    try {
-      const { youtubeUrl } = req.body;
-      if (!youtubeUrl || typeof youtubeUrl !== 'string') {
-        return res.status(400).json({ error: "YouTube URL is required" });
-      }
-
-      const { spawn } = await import('child_process');
-      const path = await import('path');
-      const os = await import('os');
-      
-      const tempDir = os.tmpdir();
-      const audioFile = path.join(tempDir, `audio-${Date.now()}.mp3`);
-      
-      return new Promise((resolve) => {
-        const yt = spawn('yt-dlp', [
-          '-x',
-          '--audio-format', 'mp3',
-          '--audio-quality', '128K',
-          '-o', audioFile,
-          youtubeUrl
-        ]);
-
-        let error = '';
-        yt.stderr.on('data', (data) => {
-          error += data.toString();
-        });
-
-        yt.on('close', (code) => {
-          if (code === 0) {
-            res.json({ audioFile });
-            resolve(undefined);
-          } else {
-            res.status(400).json({ error: "Failed to convert video" });
-            resolve(undefined);
-          }
-        });
-      });
-    } catch (error) {
-      res.status(500).json({ error: "Conversion service unavailable" });
-    }
-  });
-
-  app.get("/api/audio/:filename", async (req, res) => {
-    try {
-      const { filename } = req.params;
-      const path = await import('path');
-      const os = await import('os');
-      const fs = await import('fs').then(m => m.promises);
-      
-      const filepath = path.join(os.tmpdir(), filename);
-      const data = await fs.readFile(filepath);
-      res.set('Content-Type', 'audio/mpeg');
-      res.send(data);
-    } catch (error) {
-      res.status(404).json({ error: "Audio file not found" });
-    }
-  });
-
   app.get("/api/storage/export", async (_req, res) => {
     try {
       const data = storage.exportData();
