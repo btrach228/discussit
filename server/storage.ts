@@ -195,24 +195,34 @@ class MongoStorageImpl implements IStorage {
     };
   }
 
-  async importData(data: { threads: [string, any][]; comments: [string, any][] }) {
+  async importData(data: any) {
     await this.initialize();
     if (!this.threadsCollection || !this.commentsCollection) {
       throw new Error("Storage not initialized");
     }
-    for (const [id, thread] of data.threads) {
-      await this.threadsCollection.updateOne(
-        { _id: id },
-        { $set: { ...thread, createdAt: new Date(thread.createdAt) } },
-        { upsert: true }
-      );
+    
+    const threads = Array.isArray(data.threads) ? data.threads : [];
+    const comments = Array.isArray(data.comments) ? data.comments : [];
+    
+    for (const item of threads) {
+      if (Array.isArray(item) && item.length === 2) {
+        const [id, thread] = item;
+        await this.threadsCollection.updateOne(
+          { _id: id },
+          { $set: { ...thread, createdAt: new Date(thread.createdAt) } },
+          { upsert: true }
+        );
+      }
     }
-    for (const [id, comment] of data.comments) {
-      await this.commentsCollection.updateOne(
-        { _id: id },
-        { $set: { ...comment, createdAt: new Date(comment.createdAt) } },
-        { upsert: true }
-      );
+    for (const item of comments) {
+      if (Array.isArray(item) && item.length === 2) {
+        const [id, comment] = item;
+        await this.commentsCollection.updateOne(
+          { _id: id },
+          { $set: { ...comment, createdAt: new Date(comment.createdAt) } },
+          { upsert: true }
+        );
+      }
     }
   }
 
