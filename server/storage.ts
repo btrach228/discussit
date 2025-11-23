@@ -182,6 +182,40 @@ class MongoStorageImpl implements IStorage {
     return this.commentsCollection.countDocuments({ threadId });
   }
 
+  async exportData() {
+    await this.initialize();
+    if (!this.threadsCollection || !this.commentsCollection) {
+      throw new Error("Storage not initialized");
+    }
+    const threads = await this.threadsCollection.find({}).toArray();
+    const comments = await this.commentsCollection.find({}).toArray();
+    return {
+      threads: threads.map(t => [t._id, { ...t, createdAt: t.createdAt.toISOString() }]),
+      comments: comments.map(c => [c._id, { ...c, createdAt: c.createdAt.toISOString() }]),
+    };
+  }
+
+  async importData(data: { threads: [string, any][]; comments: [string, any][] }) {
+    await this.initialize();
+    if (!this.threadsCollection || !this.commentsCollection) {
+      throw new Error("Storage not initialized");
+    }
+    for (const [id, thread] of data.threads) {
+      await this.threadsCollection.updateOne(
+        { _id: id },
+        { $set: { ...thread, createdAt: new Date(thread.createdAt) } },
+        { upsert: true }
+      );
+    }
+    for (const [id, comment] of data.comments) {
+      await this.commentsCollection.updateOne(
+        { _id: id },
+        { $set: { ...comment, createdAt: new Date(comment.createdAt) } },
+        { upsert: true }
+      );
+    }
+  }
+
   async close(): Promise<void> {
     if (this.client) {
       await this.client.close();
