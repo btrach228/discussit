@@ -9,7 +9,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const threads = await storage.getAllThreads();
       res.json(threads);
     } catch (error) {
-      console.error("Error fetching threads:", error);
       res.status(500).json({ error: "Failed to fetch threads" });
     }
   });
@@ -22,7 +21,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json(thread);
     } catch (error) {
-      console.error("Error fetching thread:", error);
       res.status(500).json({ error: "Failed to fetch thread" });
     }
   });
@@ -36,7 +34,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof Error && 'errors' in error) {
         return res.status(400).json({ error: "Validation failed", details: error });
       }
-      console.error("Error creating thread:", error);
       res.status(500).json({ error: "Failed to create thread" });
     }
   });
@@ -46,7 +43,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const comments = await storage.getCommentsByThread(req.params.threadId);
       res.json(comments);
     } catch (error) {
-      console.error("Error fetching comments:", error);
       res.status(500).json({ error: "Failed to fetch comments" });
     }
   });
@@ -60,8 +56,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof Error && 'errors' in error) {
         return res.status(400).json({ error: "Validation failed", details: error });
       }
-      console.error("Error creating comment:", error);
       res.status(500).json({ error: "Failed to create comment" });
+    }
+  });
+
+  app.get("/api/storage/export", async (_req, res) => {
+    try {
+      const data = storage.exportData();
+      res.json(data);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to export data" });
+    }
+  });
+
+  app.post("/api/storage/import", async (req, res) => {
+    try {
+      storage.importData(req.body);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to import data" });
     }
   });
 
