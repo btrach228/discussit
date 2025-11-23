@@ -32,11 +32,11 @@ export const insertThreadSchema = createInsertSchema(threads).omit({
 export const insertCommentSchema = createInsertSchema(comments).omit({
   id: true,
   createdAt: true,
-  youtubeUrl: true,
 }).extend({
   threadId: z.string(),
   content: z.string().min(1, "Comment cannot be empty"),
   authorEmail: z.string().email("Invalid email address"),
+  youtubeUrl: z.string().optional(),
 });
 
 export type InsertThread = z.infer<typeof insertThreadSchema>;

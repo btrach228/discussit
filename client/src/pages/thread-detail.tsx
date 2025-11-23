@@ -46,6 +46,7 @@ export default function ThreadDetail() {
         threadId,
         content: data.content,
         authorEmail: userEmail,
+        youtubeUrl: data.youtubeUrl,
       });
     },
     onSuccess: async () => {
@@ -53,6 +54,7 @@ export default function ThreadDetail() {
       queryClient.invalidateQueries({ queryKey: ["/api/threads", threadId] });
       queryClient.invalidateQueries({ queryKey: ["/api/threads"] });
       setCommentContent("");
+      setYoutubeUrl("");
       await saveToLocalStorage();
       toast({
         title: "Comment posted",

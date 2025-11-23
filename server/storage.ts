@@ -169,6 +169,7 @@ class MongoStorageImpl implements IStorage {
       threadId: insertComment.threadId,
       content: insertComment.content,
       authorEmail: insertComment.authorEmail,
+      youtubeUrl: insertComment.youtubeUrl,
       createdAt: new Date(),
     };
     await this.commentsCollection.insertOne(comment);
