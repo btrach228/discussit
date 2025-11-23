@@ -29,6 +29,7 @@ interface StoredComment {
   threadId: string;
   content: string;
   authorEmail: string;
+  audioUrl?: string;
   createdAt: Date;
 }
 
@@ -153,6 +154,7 @@ class MongoStorageImpl implements IStorage {
       threadId: comment.threadId,
       content: comment.content,
       authorEmail: comment.authorEmail,
+      audioUrl: comment.audioUrl,
       createdAt: comment.createdAt,
     }));
   }
@@ -175,6 +177,7 @@ class MongoStorageImpl implements IStorage {
       threadId: comment.threadId,
       content: comment.content,
       authorEmail: comment.authorEmail,
+      audioUrl: comment.audioUrl,
       createdAt: comment.createdAt,
     };
   }

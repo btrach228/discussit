@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { ArrowLeft, MessageSquare, Music, Loader } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getStoredEmail } from "@/lib/auth";
 import type { Thread, Comment } from "@shared/schema";
@@ -20,6 +20,9 @@ export default function ThreadDetail() {
   const { toast } = useToast();
   const userEmail = getStoredEmail();
   const [commentContent, setCommentContent] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [convertingAudio, setConvertingAudio] = useState(false);
+  const [convertedAudio, setConvertedAudio] = useState<{ file: string; url: string } | null>(null);
 
   const threadId = params?.id;
 
@@ -60,6 +63,43 @@ export default function ThreadDetail() {
       });
     },
   });
+
+  const handleConvertYoutube = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!youtubeUrl.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a YouTube URL",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setConvertingAudio(true);
+    try {
+      const response = await apiRequest("POST", "/api/convert-youtube-to-audio", {
+        youtubeUrl,
+      });
+      const filename = response.audioFile.split('/').pop();
+      setConvertedAudio({
+        file: filename,
+        url: `/api/audio/${filename}`,
+      });
+      toast({
+        title: "Success",
+        description: "YouTube video converted to audio!",
+      });
+      setYoutubeUrl("");
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to convert YouTube video. Please check the URL and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setConvertingAudio(false);
+    }
+  };
 
   const handleSubmitComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,9 +203,18 @@ export default function ThreadDetail() {
                           {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}
                         </span>
                       </div>
-                      <p className="text-foreground leading-relaxed whitespace-pre-wrap" data-testid={`text-comment-content-${comment.id}`}>
+                      <p className="text-foreground leading-relaxed whitespace-pre-wrap mb-4" data-testid={`text-comment-content-${comment.id}`}>
                         {comment.content}
                       </p>
+                      {comment.audioUrl && (
+                        <div className="flex items-center gap-3 bg-secondary/50 p-4 rounded-md">
+                          <Music className="w-4 h-4 text-muted-foreground" />
+                          <audio controls className="flex-1" data-testid={`audio-player-${comment.id}`}>
+                            <source src={comment.audioUrl} type="audio/mpeg" />
+                            Your browser does not support the audio element.
+                          </audio>
+                        </div>
+                      )}
                     </Card>
                   ))}
                 </div>
@@ -186,6 +235,61 @@ export default function ThreadDetail() {
                     className="min-h-32 resize-none text-base"
                     data-testid="input-comment"
                   />
+
+                  <div className="border-t pt-4">
+                    <h4 className="text-sm font-semibold text-foreground mb-3">Add Audio from YouTube (Optional)</h4>
+                    <form onSubmit={handleConvertYoutube} className="space-y-3">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Paste YouTube URL..."
+                          value={youtubeUrl}
+                          onChange={(e) => setYoutubeUrl(e.target.value)}
+                          disabled={convertingAudio}
+                          className="flex-1 px-3 py-2 text-sm border border-input rounded-md bg-background text-foreground placeholder-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          data-testid="input-youtube-url"
+                        />
+                        <Button
+                          type="submit"
+                          disabled={convertingAudio || !youtubeUrl.trim()}
+                          variant="outline"
+                          size="sm"
+                          data-testid="button-convert-youtube"
+                        >
+                          {convertingAudio ? (
+                            <>
+                              <Loader className="w-4 h-4 mr-2 animate-spin" />
+                              Converting...
+                            </>
+                          ) : (
+                            <>
+                              <Music className="w-4 h-4 mr-2" />
+                              Convert
+                            </>
+                          )}
+                        </Button>
+                      </div>
+
+                      {convertedAudio && (
+                        <div className="bg-secondary/50 p-3 rounded-md flex items-center gap-3">
+                          <Music className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                          <audio controls className="flex-1 h-8" data-testid="audio-preview">
+                            <source src={convertedAudio.url} type="audio/mpeg" />
+                          </audio>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setConvertedAudio(null)}
+                            data-testid="button-remove-audio"
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      )}
+                    </form>
+                  </div>
+
                   <div className="flex justify-end">
                     <Button
                       type="submit"
